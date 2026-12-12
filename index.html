@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* TI_VERSION=6 */
+/* TI_VERSION=7 */
 (function(){try{
-  var OWN=6,u=JSON.parse(localStorage.getItem('ti_update')||'null');
+  var OWN=7,u=JSON.parse(localStorage.getItem('ti_update')||'null');
   if(u&&u.html&&u.v>OWN&&u.html.indexOf('</html>')>-1){
     window.__tiSkip=1;
     document.addEventListener('DOMContentLoaded',function(){
@@ -268,7 +268,8 @@ const CHARS=[
  {id:'cr7',name:'CR7',lock:'code',skin:'#dba273',shirt:'#c1121f',pants:'#0b7a3b',hair:'#1d1510',pack:'#c1121f',hat:'quiff',hc:'#1d1510',
   kit:{trim:'#0b7a3b',sock:'#c1121f',sockRing:'#0b7a3b',num:'7',name:'RONALDO',numColor:'#ffd400',nameColor:'#ffd400',stroke:'rgba(0,0,0,.35)'}},
  {id:'melhor',name:'Melhor Jogador',lock:'code',skin:'#f1c27d',shirt:'#ffd23f',pants:'#14110a',hair:'#2a1c08',pack:'#b8860b',hat:'crown',hc:'#ffd700',cape:true,gold:true,capeText:['O','MELHOR','JOGADOR']},
- {name:'Catalina',girl:true,skin:'#e0ac69',shirt:'#d62828',pants:'#6a040f',skirt:'#9d0208',hair:'#1d1510',pack:'#6a040f',hat:'pony',hc:'#1d1510',bow:'#ffd60a'}
+ {name:'Catalina',girl:true,skin:'#e0ac69',shirt:'#d62828',pants:'#6a040f',skirt:'#9d0208',hair:'#1d1510',pack:'#6a040f',hat:'pony',hc:'#1d1510',bow:'#ffd60a'},
+ {id:'emilyvick',name:'Emily Vick',lock:'code',girl:true,skin:'#f1c27d',shirt:'#ffffff',pants:'#1f2937',skirt:'#e62117',hair:'#f4d58d',pack:'#e62117',hat:'pony',hc:'#f4d58d',bow:'#e62117',yt:true}
  /* COMO CRIAR UMA SKIN COM CÓDIGO: copie uma linha acima e acrescente  id:'nomeunico',lock:'code'
     Ela aparece bloqueada pra todos e no Painel ADM você escolhe o código que libera. */
 ];
@@ -421,6 +422,7 @@ function drawRunner(c,x,y,k,chr,ph,rolling){
   c.fillStyle=chr.shirt;rr(c,-19,32,38,38,10);c.fill();
   if(chr.kit)drawKit(c,chr);else{c.fillStyle=chr.pack;rr(c,-13,36,26,27,7);c.fill();
   c.fillStyle='rgba(255,255,255,.25)';rr(c,-9,52,18,6,3);c.fill();}
+  if(chr.yt){c.fillStyle='#e62117';rr(c,-11,41,22,16,5);c.fill();c.fillStyle='#fff';c.beginPath();c.moveTo(-3,45);c.lineTo(-3,53);c.lineTo(5,49);c.closePath();c.fill();}
   if(chr.girl){c.fillStyle=chr.skirt||chr.shirt;c.beginPath();c.moveTo(-17,44);c.lineTo(17,44);c.lineTo(25,25);c.lineTo(-25,25);c.closePath();c.fill();}
   if(chr.cape)(chr.gold?drawCapeGold:drawCape)(c,ph,chr);
   // braços
@@ -728,7 +730,8 @@ function watchUpdate(){
   },()=>{});}catch(e){}
 }
 $('admUp').onclick=async()=>{
-  if(!IS_OWNER||!SDB)return admMsg('Só o dono, logado no Claude, pode atualizar.');
+  if(!ownerAny())return admMsg('Só o dono pode atualizar. Entre na conta dono neste aparelho.');
+  if(!SDB)return admMsg('O jogo ainda não conectou no banco de dados. Espere um instante e tente de novo.');
   const f=$('admUpFile').files&&$('admUpFile').files[0];
   if(!f)return admMsg('Escolha o arquivo .html da versão nova.');
   const html=await f.text();
@@ -776,7 +779,7 @@ function watchBroadcast(){
 async function sendBc(txt,to){
   if(!ownerAny()&&!IS_ADM)return admMsg('Só ADMs podem mandar mensagem.');
   if(!SDB)return admMsg('O jogo ainda não conectou no banco de dados. Espere um instante e tente de novo.');
-  if(!ownerAny())to='';
+  to='';
   if(to){
     if(!/^[A-Za-z0-9_À-ÿ]{3,14}$/.test(to))return admMsg('Nome da pessoa: 3 a 14 letras ou números.');
     const m=playersList.filter(p=>p.n.toLowerCase()===to.toLowerCase());
@@ -860,7 +863,7 @@ function renderAdm(){
     };
     r.appendChild(b);cur.appendChild(r);
   });
-  const own=ownerAny(),adm=!own&&IS_ADM;['admSendRow','bcRow','admUpRow','admFilter','admPlayers','admSkins'].forEach(id=>{const sh=own||(adm&&id==='bcRow');$(id).style.display=sh?(id==='admSendRow'?'flex':''):'none';});$('bcTo').style.display=own?'':'none';document.querySelectorAll('#pAdm .sub3').forEach((h,i)=>{if(i>0)h.style.display=(own||(adm&&i===3))?'':'none';});
+  const own=ownerAny(),adm=!own&&IS_ADM;['admSendRow','bcRow','admUpRow','admFilter','admPlayers','admSkins'].forEach(id=>{const sh=own||(adm&&id==='bcRow');$(id).style.display=sh?(id==='admSendRow'?'flex':''):'none';});$('bcTo').style.display='none';$('bcTo').value='';document.querySelectorAll('#pAdm .sub3').forEach((h,i)=>{if(i>0)h.style.display=(own||(adm&&i===3))?'':'none';});
   if(!own)return;
   const f=$('admFilter').value.trim().toLowerCase(),box=$('admPlayers');box.textContent='';
   const cand=playersList.filter(p=>p.id!==ME&&!admList.some(a=>a.id===p.id)&&p.n.toLowerCase().indexOf(f)>=0).sort((a,b)=>a.n.localeCompare(b.n)).slice(0,40);
@@ -1359,7 +1362,7 @@ $('accGo').onclick=async()=>{
 };
 accRefresh();
 /* ---------- configurações / atualizar jogo ---------- */
-const CUR_V=6;
+const CUR_V=7;
 function setMsg(t,ok){const m=$('setMsg');m.textContent=t;m.style.color=ok?'#8affb0':'#ff8a95';}
 function setRefresh(){
   const up=store.get('ti_update',null);
@@ -1382,7 +1385,7 @@ $('setGo').onclick=async()=>{
     const v=+m[1];
     if(v<=CUR_V)return setMsg('Esse link é a versão '+v+' e você já está na '+CUR_V+'. Nada pra atualizar.',true);
     store.set('ti_update',{v,html});
-    if(IS_OWNER&&SDB){setMsg('Enviando pra todos os jogadores…',true);try{await pushGlobal(html,v);}catch(e){}}
+    if(ownerAny()&&SDB){setMsg('Enviando pra todos os jogadores…',true);try{await pushGlobal(html,v);}catch(e){}}
     setMsg('Pronto! Atualizado pra versão '+v+'. Reiniciando…',true);
     setTimeout(()=>location.reload(),700);
   }catch(e){
