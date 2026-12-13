@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* TI_VERSION=7 */
+/* TI_VERSION=11 */
 (function(){try{
-  var OWN=7,u=JSON.parse(localStorage.getItem('ti_update')||'null');
+  var OWN=11,u=JSON.parse(localStorage.getItem('ti_update')||'null');
   if(u&&u.html&&u.v>OWN&&u.html.indexOf('</html>')>-1){
     window.__tiSkip=1;
     document.addEventListener('DOMContentLoaded',function(){
@@ -62,7 +62,9 @@ button{font-family:inherit;cursor:pointer;border:0;color:#fff}
 .rlist{list-style:none;margin:10px 0 14px;padding:0;text-align:left;font-size:17px;line-height:1.7;max-height:52vh;overflow:auto}
 .rlist li{display:flex;gap:10px;padding:2px 12px;border-radius:8px}
 .rlist li:nth-child(odd){background:rgba(255,255,255,.07)}
-.rlist li b{display:inline-block;width:40px}
+.rlist li b{display:inline-block;width:40px;flex:none}
+.rlist li .rt{flex:none;min-width:84px;font-weight:bold}
+.rlist li .rn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rlist li.me{background:rgba(255,214,10,.22)!important;outline:2px solid #ffd60a}
 .inp{display:block;width:100%;margin:8px 0;padding:11px 14px;border-radius:12px;border:2px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font-size:17px;font-family:inherit}
 .inp::placeholder{color:rgba(255,255,255,.5)}
@@ -473,8 +475,61 @@ function drawRunner(c,x,y,k,chr,ph,rolling){
 
 /* ---------- mundo: geração ---------- */
 function coinLine(l,wz,n,y){for(let i=0;i<n;i++)coinsArr.push({wz:wz+i*55,x:l*100,y,got:false});}
+/* desafios só do modo No Coin: moedas viram armadilha */
+function ncUnder(wz){ // 3 obstáculos de passar por baixo (esq, meio, dir) com moedas em arco por cima: deslize, não suba neles
+  for(const l of [-1,0,1]){
+    bars.push({wz,x:l*100,t:'high'});
+    const ys=[112,132,142,132,112];
+    for(let k=0;k<5;k++)coinsArr.push({wz:wz-60+k*40,x:l*100,y:ys[k],got:false});
+  }
+  return 150;
+}
+function ncLowSafe(wz){ // 3 barreiras baixas; 2 com moedas em arco por cima (armadilha), 1 limpa pra pular
+  const safe=Math.floor(Math.random()*3);
+  [-1,0,1].forEach((l,i)=>{
+    bars.push({wz,x:l*100,t:'low'});
+    if(i===safe)return;
+    const ys=[40,75,100,75,40];
+    for(let k=0;k<5;k++)coinsArr.push({wz:wz-130+k*65,x:l*100,y:ys[k],got:false});
+  });
+  return 150;
+}
+function ncStagger(wz){ // fileiras de moedas escalonadas: esquerda, meio, direita, uma depois da outra (pule ou troque de trilho)
+  const order=shuffle([-1,0,1]);let z=wz;
+  for(const l of order){coinLine(l,z,3,40);z+=300;}
+  return z-wz;
+}
+function ncHighMix(wz){ // 2 barreiras de passar por baixo com moedas por cima + moedas no chão no trilho do meio
+  for(const l of [-1,1]){
+    bars.push({wz,x:l*100,t:'high'});
+    const ys=[112,132,142,132,112];
+    for(let k=0;k<5;k++)coinsArr.push({wz:wz-60+k*40,x:l*100,y:ys[k],got:false});
+  }
+  coinLine(0,wz-20,4,40);
+  return 180;
+}
+function ncRows(wz){ // 3 fileiras de moedas no chão (esq, meio, dir): pule por cima
+  for(const l of [-1,0,1])coinLine(l,wz,4,40);
+  return 4*55+40;
+}
+function ncTrains(wz){ // 2 trens com moedas em cima; o único caminho é o trilho do lado, com moedas no chão (pule)
+  const len=rand(420,620),m=Math.random()<0.5?1:-1,col=pick(TRAIN_COLORS);
+  for(const l of [-m,0]){
+    trains.push({wz,x:l*100,len,c:col});
+    coinLine(l,wz+30,Math.max(3,Math.floor((len-60)/55)),150);
+  }
+  coinLine(m,wz+60,4,40);
+  return len;
+}
+function ncMid(wz){ // trem na esquerda e na direita, moedas no trilho do meio (pule)
+  const len=rand(420,620),col=pick(TRAIN_COLORS);
+  for(const l of [-1,1])trains.push({wz,x:l*100,len,c:col});
+  coinLine(0,wz+60,4,40);
+  return len;
+}
 function spawnRow(wz){
   const r=Math.random(),lanes=[-1,0,1];let used=60;
+  if(noCoin&&Math.random()<0.6)return pick([ncUnder,ncRows,ncTrains,ncMid,ncLowSafe,ncStagger,ncHighMix])(wz);
   if(r<0.32){ // trens
     const len=rand(380,780),nT=Math.random()<0.4?2:1,picks=shuffle(lanes).slice(0,nT);
     picks.forEach(l=>trains.push({wz,x:l*100,len,c:pick(TRAIN_COLORS)}));
@@ -1209,7 +1264,10 @@ function render(){
   for(const s of scenery){const z=s.wz-dist;if(z>-130&&z<FAR)items.push({k:0,o:s,z});}
   for(const t of trains){const z=t.wz-dist;if(z+t.len>-120&&z<FAR)items.push({k:1,o:t,z,sz:(z<=0&&z+t.len>0)?1:z});}
   for(const b of bars){const z=b.wz-dist;if(z>-120&&z<FAR)items.push({k:2,o:b,z,sz:(z<=0&&z+28>0)?1:z});}
-  for(const c of coinsArr){if(c.got)continue;const z=c.wz-dist;if(z>-100&&z<FAR)items.push({k:3,o:c,z});}
+  for(const c of coinsArr){if(c.got)continue;const z=c.wz-dist;if(z>-100&&z<FAR){
+    const it={k:3,o:c,z};
+    if(c.y>=100){for(const t of trains){if(t.x===c.x&&c.wz>=t.wz&&c.wz<=t.wz+t.len){const tz=t.wz-dist;it.sz=((tz<=0&&tz+t.len>0)?1:tz)-1;break;}}}
+    items.push(it);}}
   items.push({k:4,z:0});
   items.sort((a,b)=>(b.sz===undefined?b.z:b.sz)-(a.sz===undefined?a.z:a.sz));
   for(const it of items){
@@ -1310,7 +1368,7 @@ function renderRank(){
     const e=l[i];
     if(!e){rows+=`<li style="opacity:.3"><b>${medal(i)}</b>—</li>`;continue;}
     const me=(ME&&e.i&&e.i===String(ME))||(!e.i&&user&&e.u&&e.u.toLowerCase()===user.toLowerCase());
-    rows+=`<li${me?' class="me"':''}><b>${medal(i)}</b>⏱ ${fmtTime(e.v)} · ${e.m} m · ${esc((e.u&&(!isReserved(e.u)||(OWNER_ID&&e.i===OWNER_ID)))?e.u:'Convidado')} (${esc(e.c)})</li>`;
+    rows+=`<li${me?' class="me"':''}><b>${medal(i)}</b><span class="rt">⏱ ${fmtTime(e.v)}</span><span class="rn">${esc((e.u&&(!isReserved(e.u)||(OWNER_ID&&e.i===OWNER_ID)))?e.u:'Convidado')}</span></li>`;
   }
   $('rankList').innerHTML=rows;
 }
@@ -1362,7 +1420,7 @@ $('accGo').onclick=async()=>{
 };
 accRefresh();
 /* ---------- configurações / atualizar jogo ---------- */
-const CUR_V=7;
+const CUR_V=11;
 function setMsg(t,ok){const m=$('setMsg');m.textContent=t;m.style.color=ok?'#8affb0':'#ff8a95';}
 function setRefresh(){
   const up=store.get('ti_update',null);
